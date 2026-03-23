@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0f0f0f;
+    --bg-secondary: #1a1a1a;
+    --bg-tertiary: #242424;
+    --bg-hover: #2a2a2a;
+    --bg-active: #333;
+    --text-primary: #e8e8e8;
+    --text-secondary: #999;
+    --text-muted: #666;
+    --accent: #7c5cfc;
+    --accent-hover: #6a4ae8;
+    --accent-glow: rgba(124, 92, 252, 0.25);
+    --border: #2a2a2a;
+    --user-bubble: #7c5cfc;
+    --ai-bubble: #1e1e1e;
+    --scrollbar: #333;
+    --danger: #e54d4d;
+    --success: #4caf87;
+    --radius: 12px;
+    --sidebar-width: 280px;
+    --transition: 0.2s ease;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 3px; }
+
+  /* Sidebar */
+  .sidebar {
+    width: var(--sidebar-width);
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    transition: transform 0.3s ease, width 0.3s ease;
+    z-index: 100;
+  }
+
+  .sidebar.collapsed {
+    transform: translateX(calc(-1 * var(--sidebar-width)));
+    width: 0;
+    border: none;
+    overflow: hidden;
+  }
+
+  .sidebar-header {
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: -0.3px;
+  }
+
+  .sidebar-logo .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .new-chat-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background var(--transition), box-shadow var(--transition);
+  }
+
+  .new-chat-btn:hover {
+    background: var(--accent-hover);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+
+  .sidebar-search {
+    padding: 12px 16px;
+  }
+
+  .sidebar-search input {
+    width: 100%;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border var(--transition);
+  }
+
+  .sidebar-search input::placeholder { color: var(--text-muted); }
+  .sidebar-search input:focus { border-color: var(--accent); }
+
+  .chat-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+
+  .chat-group-label {
+    padding: 8px 12px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+  }
+
+  .chat-item {
+    padding: 10px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-secondary);
+    transition: background var(--transition), color var(--transition);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 2px;
+    position: relative;
+  }
+
+  .chat-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .chat-item.active { background: var(--bg-active); color: var(--text-primary); }
+
+  .chat-item .delete-chat {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity var(--transition), color var(--transition);
+    padding: 4px;
+  }
+
+  .chat-item:hover .delete-chat { opacity: 1; }
+  .chat-item .delete-chat:hover { color: var(--danger); }
+
+  .sidebar-footer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .user-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background var(--transition);
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .user-profile:hover { background: var(--bg-hover); }
+
+  .user-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #7c5cfc, #b44cfc);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .user-info { overflow: hidden; }
+  .user-name { font-size: 13px; font-weight: 600; }
+  .user-email { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+
+  /* Main Content */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .topbar {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .toggle-sidebar {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 20px;
+    padding: 6px;
+    border-radius: 8px;
+    transition: background var(--transition), color var(--transition);
+    display: flex;
+    align-items: center;
+  }
+
+  .toggle-sidebar:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+  .model-selector {
+    position: relative;
+  }
+
+  .model-selector-btn {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    padding: 8px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: border var(--transition), background var(--transition);
+  }
+
+  .model-selector-btn:hover { border-color: var(--accent); }
+
+  .model-selector-btn .arrow {
+    font-size: 10px;
+    color: var(--text-muted);
+    transition: transform var(--transition);
+  }
+
+  .model-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-width: 240px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    z-index: 200;
+    display: none;
+    overflow: hidden;
+  }
+
+  .model-dropdown.open { display: block; }
+
+  .model-option {
+    padding: 12px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: background var(--transition);
+  }
+
+  .model-option:hover { background: var(--bg-hover); }
+  .model-option.selected { background: var(--bg-active); }
+  .model-option .model-name { font-weight: 600; }
+  .model-option .model-desc { font-size: 11px; color: var(--text-muted); }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .topbar-btn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 8px;
+    border-radius: 8px;
+    transition: background var(--transition), color var(--transition);
+    display: flex;
+    align-items: center;
+  }
+
+  .topbar-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+  /* Chat Area */
+  .chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 20px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chat-messages {
+    max-width: 800px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 24px 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Welcome Screen */
+  .welcome {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 24px;
+  }
+
+  .welcome-icon {
+    width: 72px;
+    height: 72px;
+    background: linear-gradient(135deg, var(--accent), #b44cfc);
+    border-radius: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    box-shadow: 0 8px 32px var(--accent-glow);
+  }
+
+  .welcome h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  .welcome p {
+    color: var(--text-secondary);
+    font-size: 15px;
+    max-width: 420px;
+    line-height: 1.6;
+  }
+
+  .prompt-suggestions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    max-width: 520px;
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .suggestion {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    cursor: pointer;
+    text-align: left;
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-family: inherit;
+    transition: border var(--transition), background var(--transition), color var(--transition);
+    line-height: 1.4;
+  }
+
+  .suggestion:hover {
+    border-color: var(--accent);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+  }
+
+  .suggestion strong {
+    display: block;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  /* Messages */
+  .message {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 24px;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .message-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  .message.user .message-avatar {
+    background: linear-gradient(135deg, #7c5cfc, #b44cfc);
+  }
+
+  .message.assistant .message-avatar {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    font-size: 16px;
+  }
+
+  .message-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .message-role {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+    color: var(--text-muted);
+  }
+
+  .message-text {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-primary);
+  }
+
+  .message-text p { margin-bottom: 12px; }
+  .message-text p:last-child { margin-bottom: 0; }
+
+  .message-text code {
+    background: var(--bg-tertiary);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-family: 'Fira Code', monospace;
+  }
+
+  .message-text pre {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    overflow-x: auto;
+    margin: 12px 0;
+  }
+
+  .message-text pre code {
+    background: none;
+    padding: 0;
+  }
+
+  .message-actions {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+
+  .message:hover .message-actions { opacity: 1; }
+
+  .msg-action-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background var(--transition), color var(--transition);
+  }
+
+  .msg-action-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+  /* Typing indicator */
+  .typing-indicator {
+    display: none;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .typing-indicator.active { display: flex; }
+
+  .typing-dots {
+    display: flex;
+    gap: 4px;
+    padding: 12px 0;
+  }
+
+  .typing-dots span {
+    width: 8px;
+    height: 8px;
+    background: var(--text-muted);
+    border-radius: 50%;
+    animation: bounce 1.4s infinite;
+  }
+
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-8px); }
+  }
+
+  /* Input Area */
+  .input-area {
+    padding: 16px 20px 24px;
+    flex-shrink: 0;
+  }
+
+  .input-container {
+    max-width: 800px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  .input-box {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    display: flex;
+    align-items: flex-end;
+    padding: 8px;
+    transition: border var(--transition), box-shadow var(--transition);
+  }
+
+  .input-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .input-box textarea {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 14px;
+    resize: none;
+    outline: none;
+    padding: 8px 12px;
+    max-height: 160px;
+    line-height: 1.5;
+  }
+
+  .input-box textarea::placeholder { color: var(--text-muted); }
+
+  .input-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 4px;
+  }
+
+  .attach-btn, .send-btn {
+    border: none;
+    cursor: pointer;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+  }
+
+  .attach-btn {
+    background: none;
+    color: var(--text-muted);
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+
+  .attach-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
+
+  .send-btn {
+    background: var(--accent);
+    color: white;
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+
+  .send-btn:hover { background: var(--accent-hover); box-shadow: 0 0 20px var(--accent-glow); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+  .input-hint {
+    text-align: center;
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      height: 100%;
+      z-index: 1000;
+    }
+
+    .sidebar.collapsed { transform: translateX(-100%); }
+
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 999;
+    }
+
+    .sidebar-overlay.active { display: block; }
+
+    .prompt-suggestions { grid-template-columns: 1fr; }
+  }
+
+  .stop-btn {
+    background: var(--danger);
+    color: white;
+    border: none;
+    padding: 8px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    margin: 0 auto 12px;
+    transition: background var(--transition);
+  }
+
+  .stop-btn.active { display: flex; }
+  .stop-btn:hover { background: #c43c3c; }
+</style>
+</head>
+<body>
+
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">
+      <div class="logo-icon">⚡</div>
+      AI Chat
+    </div>
+    <button class="new-chat-btn" onclick="newChat()" title="New Chat">+</button>
+  </div>
+
+  <div class="sidebar-search">
+    <input type="text" placeholder="Search conversations..." id="searchInput" oninput="filterChats()">
+  </div>
+
+  <div class="chat-list" id="chatList"></div>
+
+  <div class="sidebar-footer">
+    <a href="account.html" class="user-profile">
+      <div class="user-avatar">J</div>
+      <div class="user-info">
+        <div class="user-name">John</div>
+        <div class="user-email">john@example.com</div>
+      </div>
+    </a>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="toggle-sidebar" onclick="toggleSidebar()" title="Toggle Sidebar">☰</button>
+      <div class="model-selector">
+        <button class="model-selector-btn" onclick="toggleModelDropdown()">
+          <span id="selectedModel">GPT-4o</span>
+          <span class="arrow">▼</span>
+        </button>
+        <div class="model-dropdown" id="modelDropdown">
+          <div class="model-option selected" onclick="selectModel('GPT-4o', this)">
+            <span class="model-name">GPT-4o</span>
+            <span class="model-desc">Most capable model for complex tasks</span>
+          </div>
+          <div class="model-option" onclick="selectModel('GPT-4o Mini', this)">
+            <span class="model-name">GPT-4o Mini</span>
+            <span class="model-desc">Fast and efficient for everyday tasks</span>
+          </div>
+          <div class="model-option" onclick="selectModel('Claude 3.5 Sonnet', this)">
+            <span class="model-name">Claude 3.5 Sonnet</span>
+            <span class="model-desc">Excellent for analysis and writing</span>
+          </div>
+          <div class="model-option" onclick="selectModel('Llama 3.1 70B', this)">
+            <span class="model-name">Llama 3.1 70B</span>
+            <span class="model-desc">Open source, great general performance</span>
+          </div>
+          <div class="model-option" onclick="selectModel('Mixtral 8x7B', this)">
+            <span class="model-name">Mixtral 8x7B</span>
+            <span class="model-desc">Open source mixture-of-experts model</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="topbar-btn" onclick="toggleTheme()" title="Toggle Theme">◑</button>
+    </div>
+  </div>
+
+  <div class="chat-area" id="chatArea">
+    <div class="chat-messages" id="chatMessages">
+      <div class="welcome" id="welcomeScreen">
+        <div class="welcome-icon">⚡</div>
+        <h1>How can I help you today?</h1>
+        <p>Start a conversation with AI. Ask questions, generate content, analyze data, write code, or just chat.</p>
+        <div class="prompt-suggestions">
+          <button class="suggestion" onclick="useSuggestion(this)">
+            <strong>Write code</strong>
+            Create a Python script that sorts a list of files by size
+          </button>
+          <button class="suggestion" onclick="useSuggestion(this)">
+            <strong>Explain a concept</strong>
+            How does machine learning differ from traditional programming?
+          </button>
+          <button class="suggestion" onclick="useSuggestion(this)">
+            <strong>Analyze data</strong>
+            Help me understand trends in my sales dataset
+          </button>
+          <button class="suggestion" onclick="useSuggestion(this)">
+            <strong>Creative writing</strong>
+            Write a short sci-fi story about time travel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-container">
+      <button class="stop-btn" id="stopBtn" onclick="stopGeneration()">■ Stop generating</button>
+      <div class="input-box">
+        <textarea id="messageInput" placeholder="Send a message..." rows="1" onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
+        <div class="input-actions">
+          <button class="attach-btn" title="Attach file">📎</button>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>➤</button>
+        </div>
+      </div>
+      <div class="input-hint">AI can make mistakes. Verify important information.</div>
+    </div>
+  </div>
+</main>
+
+<script>
+const chatArea = document.getElementById('chatArea');
+const chatMessages = document.getElementById('chatMessages');
+const messageInput = document.getElementById('messageInput');
+const sendBtn = document.getElementById('sendBtn');
+const welcomeScreen = document.getElementById('welcomeScreen');
+const stopBtn = document.getElementById('stopBtn');
+
+let conversations = JSON.parse(localStorage.getItem('ai_conversations') || '[]');
+let activeConversationId = null;
+let isGenerating = false;
+
+messageInput.addEventListener('input', () => {
+  sendBtn.disabled = !messageInput.value.trim();
+});
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+
+function handleKeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (messageInput.value.trim()) sendMessage();
+  }
+}
+
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebarOverlay');
+  sidebar.classList.toggle('collapsed');
+  overlay.classList.toggle('active');
+}
+
+document.getElementById('sidebarOverlay').addEventListener('click', toggleSidebar);
+
+function toggleModelDropdown() {
+  document.getElementById('modelDropdown').classList.toggle('open');
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.model-selector')) {
+    document.getElementById('modelDropdown').classList.remove('open');
+  }
+});
+
+function selectModel(name, el) {
+  document.getElementById('selectedModel').textContent = name;
+  document.querySelectorAll('.model-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('modelDropdown').classList.remove('open');
+}
+
+function newChat() {
+  activeConversationId = null;
+  chatMessages.innerHTML = '';
+  chatMessages.appendChild(welcomeScreen);
+  welcomeScreen.style.display = 'flex';
+  messageInput.value = '';
+  sendBtn.disabled = true;
+  renderChatList();
+}
+
+function useSuggestion(btn) {
+  const text = btn.querySelector('strong').textContent + ': ' + btn.childNodes[btn.childNodes.length - 1].textContent.trim();
+  messageInput.value = text;
+  sendBtn.disabled = false;
+  messageInput.focus();
+  sendMessage();
+}
+
+function sendMessage() {
+  const text = messageInput.value.trim();
+  if (!text || isGenerating) return;
+
+  if (welcomeScreen.parentElement === chatMessages) {
+    welcomeScreen.style.display = 'none';
+    welcomeScreen.remove();
+  }
+
+  if (!activeConversationId) {
+    activeConversationId = Date.now().toString();
+    conversations.unshift({
+      id: activeConversationId,
+      title: text.substring(0, 50) + (text.length > 50 ? '...' : ''),
+      messages: [],
+      created: Date.now()
+    });
+  }
+
+  const conv = conversations.find(c => c.id === activeConversationId);
+
+  conv.messages.push({ role: 'user', content: text });
+  appendMessage('user', text);
+
+  messageInput.value = '';
+  messageInput.style.height = 'auto';
+  sendBtn.disabled = true;
+
+  simulateResponse(text, conv);
+  saveConversations();
+  renderChatList();
+}
+
+function appendMessage(role, content) {
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+  const avatarContent = role === 'user' ? 'J' : '⚡';
+  const roleLabel = role === 'user' ? 'You' : 'Assistant';
+
+  div.innerHTML = `
+    <div class="message-avatar">${avatarContent}</div>
+    <div class="message-content">
+      <div class="message-role">${roleLabel}</div>
+      <div class="message-text">${formatMessage(content)}</div>
+      <div class="message-actions">
+        <button class="msg-action-btn" onclick="copyMessage(this)" title="Copy">📋</button>
+        ${role === 'assistant' ? '<button class="msg-action-btn" onclick="regenerate(this)" title="Regenerate">🔄</button>' : ''}
+      </div>
+    </div>
+  `;
+  chatMessages.appendChild(div);
+  chatArea.scrollTop = chatArea.scrollHeight;
+  return div;
+}
+
+function formatMessage(text) {
+  text = text.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+  text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+  text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  text = text.replace(/\n/g, '<br>');
+  return text;
+}
+
+function simulateResponse(userText, conv) {
+  isGenerating = true;
+  stopBtn.classList.add('active');
+
+  const typingDiv = document.createElement('div');
+  typingDiv.className = 'typing-indicator active';
+  typingDiv.innerHTML = `
+    <div class="message-avatar" style="background:var(--bg-tertiary);border:1px solid var(--border);font-size:16px;width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">⚡</div>
+    <div class="typing-dots"><span></span><span></span><span></span></div>
+  `;
+  chatMessages.appendChild(typingDiv);
+  chatArea.scrollTop = chatArea.scrollHeight;
+
+  const responses = generateContextualResponse(userText);
+
+  setTimeout(() => {
+    typingDiv.remove();
+    const response = responses;
+    conv.messages.push({ role: 'assistant', content: response });
+    appendMessage('assistant', response);
+    isGenerating = false;
+    stopBtn.classList.remove('active');
+    saveConversations();
+  }, 1200 + Math.random() * 1800);
+}
+
+function generateContextualResponse(input) {
+  const lower = input.toLowerCase();
+
+  if (lower.includes('code') || lower.includes('script') || lower.includes('program') || lower.includes('python') || lower.includes('javascript')) {
+    return `Here's what I can help you with:\n\n\`\`\`python\n# Example: File sorter by size\nimport os\n\ndef sort_files_by_size(directory):\n    files = []\n    for f in os.listdir(directory):\n        path = os.path.join(directory, f)\n        if os.path.isfile(path):\n            files.append((f, os.path.getsize(path)))\n    return sorted(files, key=lambda x: x[1], reverse=True)\n\nresult = sort_files_by_size('.')\nfor name, size in result:\n    print(f\"{name}: {size:,} bytes\")\n\`\`\`\n\nThis script lists all files in a directory sorted by size. You can modify the \`directory\` variable to target any folder. Want me to extend this with additional features like filtering by extension or recursive searching?`;
+  }
+
+  if (lower.includes('explain') || lower.includes('what is') || lower.includes('how does') || lower.includes('concept')) {
+    return `Great question! Let me break this down for you:\n\n**Key Concepts:**\n\n1. **Traditional Programming** — You write explicit rules and logic. The programmer defines every step the computer should take.\n\n2. **Machine Learning** — Instead of explicit rules, you provide data and let the algorithm discover patterns. The model "learns" from examples.\n\n**Think of it this way:**\n- Traditional: *"If email contains 'free money', mark as spam"*\n- ML: *"Here are 10,000 emails labeled spam/not-spam — figure out the pattern"*\n\nThe ML approach scales better because it can discover complex patterns humans might miss. However, it requires quality training data and careful evaluation.\n\nWould you like me to dive deeper into any specific aspect?`;
+  }
+
+  if (lower.includes('data') || lower.includes('analy') || lower.includes('chart') || lower.includes('trend')) {
+    return `I'd be happy to help with data analysis! Here's a general approach:\n\n**Steps for Data Analysis:**\n\n1. **Load & Inspect** — Read your dataset and check for missing values\n2. **Clean** — Handle nulls, duplicates, and outliers\n3. **Explore** — Calculate summary statistics and visualize distributions\n4. **Analyze** — Look for correlations, trends, and patterns\n5. **Report** — Summarize findings with visualizations\n\n\`\`\`python\nimport pandas as pd\nimport matplotlib.pyplot as plt\n\ndf = pd.read_csv('your_data.csv')\nprint(df.describe())\nprint(df.info())\n\n# Quick visualization\ndf.hist(figsize=(12, 8))\nplt.tight_layout()\nplt.show()\n\`\`\`\n\nCould you share more details about your dataset? I can provide more targeted analysis suggestions.`;
+  }
+
+  if (lower.includes('write') || lower.includes('story') || lower.includes('creative')) {
+    return `Here's a short piece for you:\n\n---\n\n**The Last Rewind**\n\nDr. Mara Chen pressed the button for the 47th time. The lab dissolved into static, then reformed — slightly different, as always.\n\nThe coffee mug was on the left side of the desk now. In the original timeline, it had been on the right. These small changes were accumulating.\n\n"Each jump frays the fabric a little more," her assistant had warned. But her assistant didn't exist in this timeline.\n\nShe checked the date: March 15, 2024. Same as always. She was trapped in a loop of her own making, and every attempt to escape only pulled the threads looser.\n\nThe monitor flickered. A new message appeared — in her own handwriting:\n\n*"Stop trying to go back. The only way out is forward."*\n\n---\n\nWant me to continue the story or try a different style?`;
+  }
+
+  const general = [
+    `That's an interesting question! Let me think about this...\n\nBased on what you've described, here are my thoughts:\n\n1. **First**, consider the broader context — understanding the "why" is just as important as the "how"\n2. **Second**, break the problem into smaller, manageable pieces\n3. **Third**, iterate on your approach based on feedback\n\nWould you like me to elaborate on any of these points or take a different angle?`,
+    `I'd be happy to help with that! Here's my take:\n\nThe key thing to remember is that there's rarely a single "right" answer. The best approach depends on your specific situation, constraints, and goals.\n\n**My recommendation:** Start with the simplest solution that works, then optimize from there. Premature optimization is the root of many headaches.\n\nWhat specific aspect would you like to explore further?`,
+    `Absolutely! Let me walk you through this step by step.\n\n**Overview:**\nThis is a common challenge, and there are several proven approaches. The one that works best depends on your specific requirements.\n\n**Approach 1:** The straightforward method — simple but may not scale\n**Approach 2:** The optimized method — more complex but handles edge cases better\n**Approach 3:** The hybrid method — balances simplicity and performance\n\nI'd recommend starting with Approach 1 to get something working, then upgrading if needed. Want me to detail any of these?`
+  ];
+
+  return general[Math.floor(Math.random() * general.length)];
+}
+
+function stopGeneration() {
+  isGenerating = false;
+  stopBtn.classList.remove('active');
+  const typing = document.querySelector('.typing-indicator');
+  if (typing) typing.remove();
+}
+
+function copyMessage(btn) {
+  const text = btn.closest('.message-content').querySelector('.message-text').innerText;
+  navigator.clipboard.writeText(text);
+  btn.textContent = '✓';
+  setTimeout(() => btn.textContent = '📋', 1500);
+}
+
+function regenerate(btn) {
+  const msgDiv = btn.closest('.message');
+  const conv = conversations.find(c => c.id === activeConversationId);
+  if (!conv || conv.messages.length < 2) return;
+  conv.messages.pop();
+  msgDiv.remove();
+  const lastUser = conv.messages[conv.messages.length - 1].content;
+  simulateResponse(lastUser, conv);
+}
+
+function loadConversation(id) {
+  activeConversationId = id;
+  const conv = conversations.find(c => c.id === id);
+  if (!conv) return;
+
+  chatMessages.innerHTML = '';
+  welcomeScreen.style.display = 'none';
+
+  conv.messages.forEach(msg => appendMessage(msg.role, msg.content));
+  renderChatList();
+
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.add('collapsed');
+    document.getElementById('sidebarOverlay').classList.remove('active');
+  }
+}
+
+function deleteConversation(id, e) {
+  e.stopPropagation();
+  conversations = conversations.filter(c => c.id !== id);
+  saveConversations();
+  if (activeConversationId === id) newChat();
+  renderChatList();
+}
+
+function filterChats() {
+  const query = document.getElementById('searchInput').value.toLowerCase();
+  document.querySelectorAll('.chat-item').forEach(item => {
+    item.style.display = item.textContent.toLowerCase().includes(query) ? '' : 'none';
+  });
+}
+
+function renderChatList() {
+  const list = document.getElementById('chatList');
+  const now = Date.now();
+  const dayMs = 86400000;
+
+  const today = conversations.filter(c => now - c.created < dayMs);
+  const week = conversations.filter(c => now - c.created >= dayMs && now - c.created < 7 * dayMs);
+  const older = conversations.filter(c => now - c.created >= 7 * dayMs);
+
+  let html = '';
+
+  const renderGroup = (label, items) => {
+    if (!items.length) return '';
+    let h = `<div class="chat-group-label">${label}</div>`;
+    items.forEach(c => {
+      h += `<div class="chat-item ${c.id === activeConversationId ? 'active' : ''}" onclick="loadConversation('${c.id}')">
+        ${c.title}
+        <button class="delete-chat" onclick="deleteConversation('${c.id}', event)">✕</button>
+      </div>`;
+    });
+    return h;
+  };
+
+  html += renderGroup('Today', today);
+  html += renderGroup('Previous 7 Days', week);
+  html += renderGroup('Older', older);
+
+  if (!conversations.length) {
+    html = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">No conversations yet</div>';
+  }
+
+  list.innerHTML = html;
+}
+
+function saveConversations() {
+  localStorage.setItem('ai_conversations', JSON.stringify(conversations));
+}
+
+renderChatList();
+</script>
+</body>
+</html>
